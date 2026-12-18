@@ -8,7 +8,7 @@ Nine source CSVs are loaded as text columns in `raw`: customers, geolocation, or
 
 | Relation | Grain | Purpose |
 |---|---|---|
-| `marts.fct_orders` | One row per order | Customer, status, timestamps, item revenue, freight, payment total, review average, lateness |
+| `marts.fct_orders` | One row per order | Customer, status, purchase/delivery timestamps, item revenue, freight, payment total, review average, lateness |
 | `marts.fct_order_items` | One row per order item | Product/category and seller/state attributes with item price and freight |
 | `marts.mart_daily_sales` | Purchase date × order status | Order counts, item product revenue, freight, average order product revenue |
 | `marts.mart_delivery_performance` | Customer state | Delivered and late counts/rate, mean days late, review count and mean review score |
