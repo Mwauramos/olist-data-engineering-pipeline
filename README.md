@@ -69,7 +69,7 @@ The order fact is one row per order. Item revenue, payments, and reviews are agg
 
 ## Power BI
 
-Open [`powerbi/olist_ecommerce_analytics.pbix`](powerbi/olist_ecommerce_analytics.pbix) in Power BI Desktop. **Sales & Delivery Overview** presents a titled revenue trend, late-delivery rate by state, and order-status slicer. **Order Details** presents labelled revenue, order-count, and review-score cards above an order-level table with customer-friendly column names. It uses imported CSV outputs from the pipeline. Run the pipeline first, then refresh the report; when using a different project location, update the CSV paths in Power Query. The six available analytics tables, model notes, DAX examples, and report scope are documented in [`docs/powerbi.md`](docs/powerbi.md).
+Open [`powerbi/olist_ecommerce_analytics.pbix`](powerbi/olist_ecommerce_analytics.pbix) in Power BI Desktop. **Sales & Delivery Overview** leads with total product revenue, order count, and average review score; the order-status slicer filters these KPIs and the yearly revenue trend. The page also compares late-delivery rates by state. **Order Details** repeats the labelled KPIs above an order-level table with customer-friendly column names. It uses imported CSV outputs from the pipeline. Run the pipeline first, then refresh the report; when using a different project location, update the CSV paths in Power Query. The six available analytics tables, model notes, DAX examples, and report scope are documented in [`docs/powerbi.md`](docs/powerbi.md).
 
 ## Limitations
 
