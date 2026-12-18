@@ -89,7 +89,7 @@ def load_table(conn: psycopg.Connection, raw_dir: Path, name: str, mode: str = "
             for column in columns if column not in keys
         )
         conn.execute(
-            sql.SQL("INSERT INTO raw.{} ({}) SELECT {} FROM pg_temp.{} ON CONFLICT ({}) DO UPDATE SET {}").format(
+            sql.SQL("INSERT INTO raw.{} ({}) SELECT {} FROM pg_temp.{} WHERE true ON CONFLICT ({}) DO UPDATE SET {}").format(
                 sql.Identifier(name), cols, cols, sql.Identifier(temp_name), conflict_keys, updates
             )
         )
