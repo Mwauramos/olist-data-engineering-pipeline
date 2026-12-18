@@ -1,0 +1,12 @@
+FROM apache/airflow:3.4.1
+ARG AIRFLOW_VERSION=3.4.1
+ARG PYTHON_VERSION=3.12
+RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
+COPY requirements-airflow.txt /requirements-airflow.txt
+RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" -r /requirements-airflow.txt
+WORKDIR /opt/olist
+COPY pyproject.toml requirements.txt ./
+COPY src ./src
+COPY dbt ./dbt
+RUN pip install --no-cache-dir .
+ENV DBT_PROFILES_DIR=/opt/olist/dbt

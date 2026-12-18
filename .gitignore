@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+*.log
+.DS_Store
+# Licensed raw source data and local outputs stay out of version control.
+data/raw/*.csv
+exports/*.csv
+*.egg-info/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/

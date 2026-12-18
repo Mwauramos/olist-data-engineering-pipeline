@@ -1,0 +1,62 @@
+services:
+  warehouse-db:
+    image: postgres:16.6
+    environment:
+      POSTGRES_DB: olist
+      POSTGRES_USER: olist
+      POSTGRES_PASSWORD: olist
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["warehouse_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U olist -d olist"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  airflow-db:
+    image: postgres:16.6
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+    volumes: ["airflow_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  airflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    depends_on:
+      warehouse-db: {condition: service_healthy}
+      airflow-db: {condition: service_healthy}
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: airflow:admin
+      WAREHOUSE_DATABASE_URL: postgresql://olist:olist@warehouse-db:5432/olist
+      DBT_HOST: warehouse-db
+      DBT_PORT: "5432"
+      DBT_USER: olist
+      DBT_PASSWORD: olist
+      DBT_DATABASE: olist
+      OLIST_RAW_DIR: /opt/olist/data/raw
+      OLIST_EXPORT_DIR: /opt/olist/exports
+      AIRFLOW_HOME: /opt/airflow
+    volumes:
+      - airflow_home:/opt/airflow
+      - ./airflow/dags:/opt/airflow/dags
+      - ./data/raw:/opt/olist/data/raw:ro
+      - ./exports:/opt/olist/exports
+    command: airflow standalone
+    ports: ["127.0.0.1:8080:8080"]
+    restart: unless-stopped
+volumes:
+  warehouse_data:
+  airflow_data:
+  airflow_home:
+
