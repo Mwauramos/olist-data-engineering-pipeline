@@ -39,7 +39,7 @@ def inspect_csv(path: Path, expected: Iterable[str]) -> tuple[int, str]:
         header = next(reader, None)
         if tuple(header or ()) != tuple(expected):
             raise ValueError(f"Unexpected header in {path.name}: {header}")
-        rows = sum(1 for _ in reader)
+        rows = sum(1 for row in reader if any(value != "" for value in row))
     return rows, digest.hexdigest()
 
 
@@ -75,9 +75,12 @@ def load_table(conn: psycopg.Connection, raw_dir: Path, name: str, mode: str = "
         col_defs.append(sql.SQL("PRIMARY KEY ({})").format(sql.SQL(", ").join(map(sql.Identifier, keys))))
     conn.execute(sql.SQL("CREATE TEMP TABLE {} ({}) ON COMMIT DROP").format(sql.Identifier(temp_name), sql.SQL(", ").join(col_defs)))
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        with conn.cursor().copy(sql.SQL("COPY pg_temp.{} ({}) FROM STDIN WITH (FORMAT CSV, HEADER TRUE, ENCODING 'UTF8')").format(sql.Identifier(temp_name), sql.SQL(", ").join(map(sql.Identifier, columns)))) as copy:
-            while chunk := handle.read(1024 * 1024):
-                copy.write(chunk)
+        reader = csv.reader(handle)
+        next(reader, None)  # Header was validated by inspect_csv.
+        with conn.cursor().copy(sql.SQL("COPY pg_temp.{} ({}) FROM STDIN").format(sql.Identifier(temp_name), sql.SQL(", ").join(map(sql.Identifier, columns)))) as copy:
+            for row in reader:
+                if any(value != "" for value in row):
+                    copy.write_row(row)
     cols = sql.SQL(", ").join(map(sql.Identifier, columns))
     if mode == "snapshot":
         conn.execute(sql.SQL("TRUNCATE TABLE raw.{}").format(sql.Identifier(name)))

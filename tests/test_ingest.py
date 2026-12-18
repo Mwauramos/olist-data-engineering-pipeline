@@ -25,6 +25,13 @@ def test_inspect_csv_counts_records_and_hashes_file(tmp_path: Path):
     assert len(checksum) == 64
 
 
+def test_inspect_csv_ignores_blank_records_but_preserves_multiline_values(tmp_path: Path):
+    source = tmp_path / "blank-records.csv"
+    source.write_text('id,comment\n1,"text\n\ncontinued"\n\n2,ok\n', encoding="utf-8")
+    rows, _ = inspect_csv(source, ("id", "comment"))
+    assert rows == 2
+
+
 def test_inspect_csv_rejects_changed_header(tmp_path: Path):
     source = tmp_path / "changed.csv"
     source.write_text("unexpected,value\n1,2\n", encoding="utf-8")
