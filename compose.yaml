@@ -51,6 +51,7 @@ services:
       - airflow_home:/opt/airflow
       - ./airflow/dags:/opt/airflow/dags
       - ./data/raw:/opt/olist/data/raw:ro
+      - ./data/incoming:/opt/olist/data/incoming:ro
       - ./exports:/opt/olist/exports
     command: airflow standalone
     ports: ["127.0.0.1:8080:8080"]
@@ -59,4 +60,5 @@ volumes:
   warehouse_data:
   airflow_data:
   airflow_home:
+
 

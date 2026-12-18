@@ -20,7 +20,7 @@ flowchart LR
 
 ## Refresh and idempotence
 
-The source is a licensed historical snapshot, not a live API. Each file is checked against its expected header and hashed with SHA-256. Ingestion stages a complete table and swaps it in one transaction, so a failed load leaves the prior table committed. `raw.ingestion_log` records the file hash and input row count. Airflow can be manually triggered to replay the full snapshot. This is a full snapshot refresh; it does not claim incremental source extraction.
+The source is a licensed historical snapshot, not a live API. Each file is checked against its expected header and hashed with SHA-256. Snapshot mode stages and replaces each source table transactionally, preserving table identities used by dbt views. `raw.ingestion_log` records file hash, input row count, and load mode. Keyed tables also support incremental batches: new keys insert and matching keys update. Geolocation has no stable unique row key, so it is snapshot-only. Synthetic batch fixtures demonstrate insert/update behavior; the source itself remains historical, not live.
 
 ## Failure handling
 

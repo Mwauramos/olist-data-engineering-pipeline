@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from olist_pipeline.ingest import TABLES, inspect_csv
+from olist_pipeline.ingest import TABLES, ingest, inspect_csv, selected_table_names
 
 
 def test_manifest_covers_nine_expected_source_files():
@@ -36,3 +36,18 @@ def test_raw_primary_key_definition_covers_duplicate_prone_facts():
     assert TABLES["order_items"][2] == ("order_id", "order_item_id")
     assert TABLES["order_payments"][2] == ("order_id", "payment_sequential")
     assert TABLES["order_reviews"][2] == ("review_id", "order_id")
+
+def test_repeated_table_selection_is_idempotent():
+    assert selected_table_names(["orders", "orders", "customers"]) == ["orders", "customers"]
+
+
+def test_unknown_table_selection_fails_before_database_connection():
+    with pytest.raises(ValueError, match="Unknown raw tables"):
+        selected_table_names(["unknown"])
+
+
+def test_incremental_load_requires_explicit_keyed_tables_before_connecting():
+    with pytest.raises(ValueError, match="requires explicit --table"):
+        ingest(Path("missing"), mode="incremental")
+    with pytest.raises(ValueError, match="without a stable key"):
+        ingest(Path("missing"), selected=["geolocation"], mode="incremental")

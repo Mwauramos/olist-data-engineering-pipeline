@@ -47,9 +47,11 @@ def create_raw_schema(conn: psycopg.Connection) -> None:
     conn.execute("CREATE SCHEMA IF NOT EXISTS raw")
     conn.execute("""CREATE TABLE IF NOT EXISTS raw.ingestion_log (
         table_name text NOT NULL, source_file text NOT NULL, sha256 text NOT NULL,
-        row_count bigint NOT NULL, loaded_at timestamptz NOT NULL DEFAULT now(),
+        row_count bigint NOT NULL, load_mode text NOT NULL DEFAULT 'snapshot',
+        loaded_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (table_name, sha256)
     )""")
+    conn.execute("ALTER TABLE raw.ingestion_log ADD COLUMN IF NOT EXISTS load_mode text NOT NULL DEFAULT 'snapshot'")
     for name, (_, columns, keys) in TABLES.items():
         cols = [sql.Identifier(c) + sql.SQL(" text") for c in columns]
         if keys:
@@ -57,8 +59,10 @@ def create_raw_schema(conn: psycopg.Connection) -> None:
         conn.execute(sql.SQL("CREATE TABLE IF NOT EXISTS raw.{} ({})").format(sql.Identifier(name), sql.SQL(", ").join(cols)))
 
 
-def load_table(conn: psycopg.Connection, raw_dir: Path, name: str) -> dict[str, object]:
+def load_table(conn: psycopg.Connection, raw_dir: Path, name: str, mode: str = "snapshot") -> dict[str, object]:
     filename, columns, keys = TABLES[name]
+    if mode == "incremental" and not keys:
+        raise ValueError(f"Incremental loading is unsupported for raw.{name}: no stable unique key is defined")
     path = raw_dir / filename
     if not path.is_file():
         raise FileNotFoundError(f"Missing required source file: {path}")
@@ -74,27 +78,51 @@ def load_table(conn: psycopg.Connection, raw_dir: Path, name: str) -> dict[str, 
         with conn.cursor().copy(sql.SQL("COPY pg_temp.{} ({}) FROM STDIN WITH (FORMAT CSV, HEADER TRUE, ENCODING 'UTF8')").format(sql.Identifier(temp_name), sql.SQL(", ").join(map(sql.Identifier, columns)))) as copy:
             while chunk := handle.read(1024 * 1024):
                 copy.write(chunk)
-    conn.execute(sql.SQL("TRUNCATE TABLE raw.{}").format(sql.Identifier(name)))
     cols = sql.SQL(", ").join(map(sql.Identifier, columns))
-    conn.execute(sql.SQL("INSERT INTO raw.{} ({}) SELECT {} FROM pg_temp.{}").format(sql.Identifier(name), cols, cols, sql.Identifier(temp_name)))
+    if mode == "snapshot":
+        conn.execute(sql.SQL("TRUNCATE TABLE raw.{}").format(sql.Identifier(name)))
+        conn.execute(sql.SQL("INSERT INTO raw.{} ({}) SELECT {} FROM pg_temp.{}").format(sql.Identifier(name), cols, cols, sql.Identifier(temp_name)))
+    else:
+        conflict_keys = sql.SQL(", ").join(map(sql.Identifier, keys))
+        updates = sql.SQL(", ").join(
+            sql.SQL("{} = EXCLUDED.{}").format(sql.Identifier(column), sql.Identifier(column))
+            for column in columns if column not in keys
+        )
+        conn.execute(
+            sql.SQL("INSERT INTO raw.{} ({}) SELECT {} FROM pg_temp.{} ON CONFLICT ({}) DO UPDATE SET {}").format(
+                sql.Identifier(name), cols, cols, sql.Identifier(temp_name), conflict_keys, updates
+            )
+        )
     conn.execute(
-        "INSERT INTO raw.ingestion_log(table_name, source_file, sha256, row_count) VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
-        (name, filename, digest, rows),
+        "INSERT INTO raw.ingestion_log(table_name, source_file, sha256, row_count, load_mode) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (table_name, sha256) DO UPDATE SET row_count = EXCLUDED.row_count, load_mode = EXCLUDED.load_mode, loaded_at = now()",
+        (name, filename, digest, rows, mode),
     )
-    return {"table": name, "rows": rows, "sha256": digest, "file": filename}
+    return {"table": name, "rows": rows, "sha256": digest, "file": filename, "mode": mode}
 
 
-def ingest(raw_dir: Path, selected: Iterable[str] | None = None, url: str | None = None) -> list[dict[str, object]]:
-    names = list(selected or TABLES)
+def selected_table_names(selected: Iterable[str] | None) -> list[str]:
+    names = list(dict.fromkeys(TABLES if selected is None else selected))
     unknown = set(names) - set(TABLES)
     if unknown:
         raise ValueError(f"Unknown raw tables: {sorted(unknown)}")
+    return names
+
+
+def ingest(raw_dir: Path, selected: Iterable[str] | None = None, url: str | None = None, mode: str = "snapshot") -> list[dict[str, object]]:
+    if mode not in {"snapshot", "incremental"}:
+        raise ValueError(f"Unsupported load mode: {mode}")
+    if mode == "incremental" and selected is None:
+        raise ValueError("Incremental mode requires explicit --table selections; geolocation has no stable key")
+    names = selected_table_names(selected)
+    unsupported = [name for name in names if mode == "incremental" and not TABLES[name][2]]
+    if unsupported:
+        raise ValueError(f"Incremental loading is unsupported for tables without a stable key: {unsupported}")
     result = []
     with psycopg.connect(url or database_url()) as conn:
         create_raw_schema(conn)
         for name in names:
             with conn.transaction():
-                result.append(load_table(conn, raw_dir, name))
+                result.append(load_table(conn, raw_dir, name, mode=mode))
     return result
 
 
@@ -102,12 +130,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Validate and load Olist CSV snapshots into PostgreSQL raw schema")
     parser.add_argument("--raw-dir", type=Path, default=Path(os.environ.get("OLIST_RAW_DIR", "data/raw")))
     parser.add_argument("--table", action="append", choices=TABLES, help="Load one table (repeatable); default loads all")
+    parser.add_argument("--mode", choices=("snapshot", "incremental"), default="snapshot")
     args = parser.parse_args()
-    for item in ingest(args.raw_dir, args.table):
-        print(f"Loaded raw.{item['table']}: {item['rows']:,} rows sha256={item['sha256']}")
+    for item in ingest(args.raw_dir, args.table, mode=args.mode):
+        print(f"Loaded raw.{item['table']} ({item['mode']}): {item['rows']:,} rows sha256={item['sha256']}")
 
 
 if __name__ == "__main__":
     main()
+
+
 
 

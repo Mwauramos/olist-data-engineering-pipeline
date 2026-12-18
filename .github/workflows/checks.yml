@@ -40,6 +40,10 @@ jobs:
       - run: python -m olist_pipeline.ingest --raw-dir tests/fixtures
       - run: dbt build --project-dir dbt --profiles-dir dbt
       - run: python tests/assert_fixture_results.py
+      - run: python -m olist_pipeline.ingest --raw-dir tests/fixtures_incremental --mode incremental --table customers --table orders --table order_items --table order_payments --table order_reviews
+      - run: dbt build --project-dir dbt --profiles-dir dbt
+      - run: python tests/assert_incremental_results.py
       - run: python -m olist_pipeline.export
+
 
 

@@ -2,11 +2,12 @@
 
 A reproducible warehouse pipeline for the Olist Brazilian E-Commerce dataset. It focuses on engineering the path from raw files to trusted analytics: Python ingestion, PostgreSQL, dbt transformations and tests, Airflow orchestration, and Power BI-ready outputs.
 
-> The source is a historical snapshot, not a live transaction feed. The pipeline refreshes and replays snapshots; it does not claim CDC or streaming.
+> The source is a historical snapshot, not a live transaction feed. Full snapshot refresh is the default. A keyed incremental merge mode is included for simulated/new batches; it is not CDC or a claim that Olist supplied live transactions.
 
 ## Deliverables
 
 - **Ingestion:** validates nine CSV schemas, hashes files, loads raw tables transactionally, and records row counts and provenance.
+- **Incremental batches:** keyed tables support repeatable insert/update merges; keyless geolocation is deliberately snapshot-only.
 - **Warehouse:** separate `raw`, `staging`, `intermediate`, and `marts` schemas.
 - **Transformations:** typed dbt staging views, order-level aggregation, order and item facts, daily sales and delivery marts.
 - **Data quality:** dbt uniqueness, null, accepted-value and relationship checks plus SQL assertions on grain, amounts, and delivery timing.
@@ -36,6 +37,13 @@ Docker Desktop with Docker Compose v2 is needed for PostgreSQL and Airflow. The 
    ```
 
 5. Trigger `olist_snapshot_to_warehouse` in the Airflow UI. It validates and loads the source, builds and tests dbt models, then writes CSVs to `exports/`.
+   For a simulated keyed batch, place its CSVs under `data/incoming/` and trigger with this JSON configuration (include only the tables that have batch files):
+
+   ```json
+   {"mode":"incremental","tables":["customers","orders","order_items","order_payments","order_reviews"]}
+   ```
+
+   Incremental merges update matching primary keys and insert new ones. Do not include `geolocation`; that source has no stable row key and is loaded as a snapshot.
 6. The warehouse is PostgreSQL on `localhost:5433`, database/user/password `olist` / `olist` / `olist`. Airflow metadata runs in a separate PostgreSQL service.
 
 Stop services and preserve data with `docker compose down`. `docker compose down --volumes` deletes both local databases and Airflow metadata.
@@ -61,10 +69,11 @@ The order fact is one row per order. Item revenue, payments, and reviews are agg
 
 ## Power BI
 
-Import the four marts from PostgreSQL or use generated CSVs. The report layout, relationships and DAX measures are in [`docs/powerbi.md`](docs/powerbi.md). A `.pbix` is not included because Power BI Desktop still needs to connect to the initialized local Docker warehouse; the documentation does not claim the report itself has been created.
+Import the six analytics tables from PostgreSQL or use generated CSVs. The report layout, relationships and DAX measures are in [`docs/powerbi.md`](docs/powerbi.md). A `.pbix` is not included because Power BI Desktop still needs to connect to the initialized local Docker warehouse; the documentation does not claim the report itself has been created.
 
 ## Limitations
 
-This is a local portfolio implementation, not a production service. The Compose setup uses local development credentials and Airflow's simple auth manager. Do not expose its ports publicly. The fixed snapshot does not model new live orders. CDC, cloud deployment, production secret management and slowly changing dimensions are out of scope. Geolocation is stored raw but not joined into marts until a defensible postal-code aggregation rule is defined.
+This is a local portfolio implementation, not a production service. The Compose setup uses local development credentials and Airflow's simple auth manager. Do not expose its ports publicly. The incremental mode is demonstrated with synthetic test batches; it does not turn the fixed Olist snapshot into live orders. CDC, cloud deployment, production secret management and slowly changing dimensions are out of scope. Geolocation is stored raw but not joined into marts until a defensible postal-code aggregation rule is defined.
+
 
 
