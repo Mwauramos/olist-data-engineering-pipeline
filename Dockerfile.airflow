@@ -5,8 +5,8 @@ RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" --constraint
 COPY requirements-airflow.txt /requirements-airflow.txt
 RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" -r /requirements-airflow.txt
 WORKDIR /opt/olist
-COPY pyproject.toml requirements.txt ./
-COPY src ./src
-COPY dbt ./dbt
+COPY --chown=airflow:root pyproject.toml requirements.txt ./
+COPY --chown=airflow:root src ./src
+COPY --chown=airflow:root dbt ./dbt
 RUN pip install --no-cache-dir .
 ENV DBT_PROFILES_DIR=/opt/olist/dbt

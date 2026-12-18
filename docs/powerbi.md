@@ -1,6 +1,10 @@
-# Power BI layer
+# Power BI report and model guide
 
-Load these six relations (PostgreSQL schema `marts`, or the CSV files emitted to `exports/`):
+The repository includes [`powerbi/olist_ecommerce_analytics.pbix`](../powerbi/olist_ecommerce_analytics.pbix), built in Power BI Desktop from the local CSV exports. Its first page contains a revenue trend by purchase year, late-delivery rate by customer state, and an order-status slicer. The slicer filters the daily sales trend; the state summary remains a full-period comparison because it is a separate aggregate. These are imported snapshots, not a live database connection.
+
+To refresh the included report, run the pipeline to regenerate `exports/`, then in Power BI Desktop use **Home → Refresh**. The PBIX source queries point to the local `exports` folder used during authoring, so move the project as a folder or update the CSV source paths in Power Query before refreshing from another location.
+
+The CSVs can also be used to build an expanded report. The six available analytics relations in PostgreSQL schema `marts` (or as CSV files in `exports/`) are:
 
 - `dim_calendar`: one row per calendar day across the source period.
 - `dim_order_status`: one row per order status.
@@ -22,6 +26,4 @@ Late Delivery Rate = DIVIDE([Late Orders], [Delivered Order Count])
 Average Review Score = DIVIDE(SUMX(FILTER(fct_orders, fct_orders[order_status] = "delivered"), fct_orders[average_review_score] * fct_orders[review_count]), CALCULATE(SUM(fct_orders[review_count]), KEEPFILTERS(dim_order_status[order_status] = "delivered")))
 ```
 
-Suggested one-page report: KPI cards for delivered product revenue, delivered orders, late-delivery rate, and review score; monthly delivered product revenue; a status slicer; delivery performance by customer state; and an order detail table with drill-through. Product revenue is item-price sum and excludes freight and payment reconciliation adjustments.
-
-Power BI-ready tables and the model guide are included. A `.pbix` is not included yet because Power BI Desktop still needs to connect after the local Docker warehouse has been initialized. The guide does not claim a report was built before that step.
+Suggested next enhancements for the model guide: KPI cards for delivered product revenue, delivered orders, late-delivery rate, and review score; a status dimension and relationships; and an order detail table with drill-through. Product revenue is item-price sum and excludes freight and payment reconciliation adjustments.

@@ -12,7 +12,7 @@ A reproducible warehouse pipeline for the Olist Brazilian E-Commerce dataset. It
 - **Transformations:** typed dbt staging views, order-level aggregation, order and item facts, daily sales and delivery marts.
 - **Data quality:** dbt uniqueness, null, accepted-value and relationship checks plus SQL assertions on grain, amounts, and delivery timing.
 - **Orchestration:** a manually triggered Airflow DAG runs ingestion → dbt build/tests → Power BI CSV exports.
-- **Analytics:** six Power BI-ready analytics tables and a model/measures guide in [`docs/powerbi.md`](docs/powerbi.md).
+- **Analytics:** six Power BI-ready analytics tables, a Power BI Desktop report, and a model/measures guide in [`docs/powerbi.md`](docs/powerbi.md).
 
 ## Data and licensing
 
@@ -36,7 +36,7 @@ Docker Desktop with Docker Compose v2 is needed for PostgreSQL and Airflow. The 
    docker compose exec airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated
    ```
 
-5. Trigger `olist_snapshot_to_warehouse` in the Airflow UI. It validates and loads the source, builds and tests dbt models, then writes CSVs to `exports/`.
+5. Airflow creates new DAGs in a paused state. Unpause `olist_snapshot_to_warehouse` once in the UI (or run `docker compose exec airflow airflow dags unpause olist_snapshot_to_warehouse`), then trigger it. It validates and loads the source, builds and tests dbt models, then writes CSVs to `exports/`.
    For a simulated keyed batch, place its CSVs under `data/incoming/` and trigger with this JSON configuration (include only the tables that have batch files):
 
    ```json
@@ -69,7 +69,7 @@ The order fact is one row per order. Item revenue, payments, and reviews are agg
 
 ## Power BI
 
-Import the six analytics tables from PostgreSQL or use generated CSVs. The report layout, relationships and DAX measures are in [`docs/powerbi.md`](docs/powerbi.md). A `.pbix` is not included because Power BI Desktop still needs to connect to the initialized local Docker warehouse; the documentation does not claim the report itself has been created.
+Open [`powerbi/olist_ecommerce_analytics.pbix`](powerbi/olist_ecommerce_analytics.pbix) in Power BI Desktop to view the revenue trend, state-level late-delivery comparison, and order-status slicer. It uses the pipeline's imported CSV summaries. Run the pipeline first, then refresh the report; when using a different project location, update the CSV paths in Power Query. The six available analytics tables, relationships, DAX measures, and report scope are documented in [`docs/powerbi.md`](docs/powerbi.md).
 
 ## Limitations
 
