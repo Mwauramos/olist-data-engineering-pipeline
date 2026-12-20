@@ -69,7 +69,11 @@ The order fact is one row per order. Item revenue, payments, and reviews are agg
 
 ## Power BI
 
-Open [`powerbi/olist_ecommerce_analytics.pbix`](powerbi/olist_ecommerce_analytics.pbix) in Power BI Desktop. **Sales & Delivery Overview** leads with total product revenue, order count, and average review score; the order-status slicer filters these KPIs and the yearly revenue trend. The page also compares late-delivery rates by state. **Order Details** repeats the labelled KPIs above an order-level table with customer-friendly column names. It uses imported CSV outputs from the pipeline. Run the pipeline first, then refresh the report; when using a different project location, update the CSV paths in Power Query. The six available analytics tables, model notes, DAX examples, and report scope are documented in [`docs/powerbi.md`](docs/powerbi.md).
+Open the [two page Power BI report PDF](powerbi/olist_ecommerce_analytics.pdf) or download the [editable PBIX file](powerbi/olist_ecommerce_analytics.pbix). The report uses the pipeline's imported CSV outputs. Run the pipeline first, then refresh the report; when using a different project location, update the CSV paths in Power Query.
+
+**Sales and Delivery Overview** shows monthly product revenue from January 2017 to August 2018, delivered order KPIs, and the top ten state late delivery rates against the national average. **Delivery Insights** compares review scores for on time and late delivered orders and shows late delivery rate, average days versus the estimated delivery date, and the review score gap. The measures explicitly filter to delivered orders, so the headline KPIs reconcile across both pages. Product revenue excludes freight.
+
+The report highlights 13.22 million in product revenue across 96,478 delivered orders, a 6.77 percent late delivery rate, and average review scores of 4.29 for on time orders and 2.27 for late orders. The state comparison identifies Alagoas, Maranhão, and Sergipe among the highest late rate states. These are descriptive results from the historical Olist dataset; state rates may be less stable where order counts are small, and the review score difference is an association rather than proof of causation. The loaded tables, measures, and report scope are documented in [`docs/powerbi.md`](docs/powerbi.md).
 
 ## Limitations
 

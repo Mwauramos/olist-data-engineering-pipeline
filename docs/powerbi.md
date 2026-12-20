@@ -1,29 +1,32 @@
 # Power BI report and model guide
 
-The repository includes [`powerbi/olist_ecommerce_analytics.pbix`](../powerbi/olist_ecommerce_analytics.pbix), built in Power BI Desktop from the pipeline's CSV exports. **Sales & Delivery Overview** leads with cards labelled *Total Product Revenue*, *Orders*, and *Average Review Score*, followed by a titled yearly *Revenue Trend*, *Late Delivery Rate by State*, and an order-status slicer. The slicer filters the KPI cards and revenue trend; the state delivery comparison remains a full-period summary. **Order Details** repeats the KPIs above a titled order-level table with Order ID, Customer State, Order Status, Purchase Date, Product Revenue, Days Late, and Late Delivery Flag. The KPI values currently use implicit aggregations over imported order rows; the average review score card is an unweighted average of nonblank order-level review averages. These are snapshot visuals, not a live database connection.
+The repository includes an editable [Power BI Desktop report](../powerbi/olist_ecommerce_analytics.pbix) and a [two page PDF export](../powerbi/olist_ecommerce_analytics.pdf). The report uses the pipeline's CSV outputs imported into Power BI. Run the pipeline first, then refresh the PBIX. Its Power Query sources point to the local `exports` folder used during authoring. When using another project location, update those source paths in Power Query.
 
-To refresh the included report, run the pipeline to regenerate `exports/`, then in Power BI Desktop use **Home → Refresh**. The PBIX source queries point to the local `exports` folder used during authoring, so move the project as a folder or update the CSV source paths in Power Query before refreshing from another location. The status slicer on the overview uses the order table, so selecting a status changes the cards and revenue trend. The order table supports inspection, but drill-through navigation has not been configured.
+## Report pages
 
-The CSVs can also be used to build an expanded report. The six available analytics relations in PostgreSQL schema `marts` (or as CSV files in `exports/`) are:
+**Sales and Delivery Overview** presents product revenue, delivered orders, and average delivered review score. A monthly product revenue line covers January 2017 to August 2018 and marks November 2017 as the peak month. A state bar chart shows the ten highest late delivery rates and the 6.77 percent national reference rate. Product revenue is item price and excludes freight.
 
-- `dim_calendar`: one row per calendar day across the source period.
-- `dim_order_status`: one row per order status.
-- `fct_orders`: one row per order, for time-aware KPIs and drill-through.
-- `fct_order_items`: one row per order item, for product and seller detail.
-- `mart_daily_sales`: one row per purchase date and order status.
-- `mart_delivery_performance`: one row per customer state across the full historical period.
+**Delivery Insights** repeats the three headline KPIs and compares average review scores for on time and late delivered orders. It also shows late delivery rate, average days versus the estimated delivery date, and the review score gap. The review chart includes delivered order volume in its tooltip.
 
-Create one-to-many, single-direction relationships from `dim_calendar[date]` to both fact dates (`fct_orders[purchase_date]`, `mart_daily_sales[purchase_date]`), and from `dim_order_status[order_status]` to both facts' `order_status`. Relate `fct_orders[order_id]` one-to-many to `fct_order_items[order_id]`. Avoid a direct relationship between the two facts. A state chart from `mart_delivery_performance` summarizes the full historical period; use `fct_orders` when date-responsive state analysis is required.
+## Definitions and findings
 
-Suggested measures:
+The delivered order measures filter `orders[order_status]` to `delivered`. This keeps the headline KPIs consistent across both pages. The report shows 13.22 million in product revenue across 96,478 delivered orders, with an average delivered review score of 4.16.
 
-```DAX
-Delivered Product Revenue = CALCULATE(SUM(fct_orders[order_revenue]), KEEPFILTERS(dim_order_status[order_status] = "delivered"))
-Delivered Order Count = CALCULATE(DISTINCTCOUNT(fct_orders[order_id]), KEEPFILTERS(dim_order_status[order_status] = "delivered"))
-Average Delivered Order Revenue = DIVIDE([Delivered Product Revenue], [Delivered Order Count])
-Late Orders = CALCULATE(DISTINCTCOUNT(fct_orders[order_id]), KEEPFILTERS(dim_order_status[order_status] = "delivered"), fct_orders[is_late_delivery] = TRUE())
-Late Delivery Rate = DIVIDE([Late Orders], [Delivered Order Count])
-Average Review Score = DIVIDE(SUMX(FILTER(fct_orders, fct_orders[order_status] = "delivered"), fct_orders[average_review_score] * fct_orders[review_count]), CALCULATE(SUM(fct_orders[review_count]), KEEPFILTERS(dim_order_status[order_status] = "delivered")))
-```
+The late delivery rate is 6.77 percent. Alagoas (AL), Maranhão (MA), and Sergipe (SE) have the highest displayed state rates at 21.4 percent, 17.4 percent, and 15.2 percent. On time delivered orders average 4.29 stars; late delivered orders average 2.27 stars, a 2.02 star gap. Delivered orders are 11.88 days early on average relative to their estimated delivery date.
 
-The report is a portfolio demonstration; it does not yet use a star-schema semantic model or the delivered-only DAX measures above. Product revenue is item-price sum and excludes freight and payment reconciliation adjustments. The detail export includes one row per order, while the state-level delivery visual remains a full-period summary. Future enhancements could add a shared date/status model, delivered-only measures, slicers, and state-to-order drill-through.
+These are descriptive results for the historical dataset. State rates for low volume states may be less stable. The review score gap is an association and does not establish that late delivery alone caused lower scores.
+
+## Pipeline outputs available for further reporting
+
+The pipeline writes six analytics relations to PostgreSQL schema `marts` and CSV files in `exports/`:
+
+1. `dim_calendar`: one row per calendar day across the source period.
+2. `dim_order_status`: one row per order status.
+3. `fct_orders`: one row per order, for time aware KPIs and order detail.
+4. `fct_order_items`: one row per order item, for product and seller detail.
+5. `mart_daily_sales`: one row per purchase date and order status.
+6. `mart_delivery_performance`: one row per customer state across the historical period.
+
+The current PBIX imports the reporting tables it needs and contains explicit delivered only measures. For a larger semantic model, use one to many, single direction relationships from `dim_calendar[date]` to the relevant fact dates and from `dim_order_status[order_status]` to both facts' status columns. Relate `fct_orders[order_id]` one to many to `fct_order_items[order_id]`. Avoid a direct relationship between the two facts. Use `fct_orders` for date responsive state analysis; `mart_delivery_performance` summarizes the full historical period.
+
+The dashboard is a portfolio report built on a historical snapshot. It is not a live service or a causal evaluation of delivery effects.
